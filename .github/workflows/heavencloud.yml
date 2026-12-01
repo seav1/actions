@@ -9,6 +9,10 @@ jobs:
   renew:
     runs-on: ubuntu-latest
     steps:
+
+      - uses: alphaxcv/warp@1.0
+        continue-on-error: true
+    
       - name: Send !server renew to Discord channel
         env:
           DISCORD_TOKEN: ${{ secrets.DISCORD_TOKEN }}
