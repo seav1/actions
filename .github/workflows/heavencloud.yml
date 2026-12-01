@@ -1,0 +1,31 @@
+name: Heavencloud Renew
+
+on:
+  schedule:
+    - cron: "11 13 * * *"   # 每天 UTC 00:00 (北京时间 08:00) 发送一次，按需修改
+  workflow_dispatch:       # 支持手动触发
+
+jobs:
+  renew:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send !server renew to Discord channel
+        env:
+          DISCORD_TOKEN: ${{ secrets.DISCORD_TOKEN }}
+          CHANNEL_ID: "1565349594278264842"
+        run: |
+          http_code=$(curl -s -o response.json -w "%{http_code}" \
+            -X POST "https://discord.com/api/v9/channels/${CHANNEL_ID}/messages" \
+            -H "Authorization: ${DISCORD_TOKEN}" \
+            -H "Content-Type: application/json" \
+            -H "User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36" \
+            -d "{\"content\":\"!server renew\",\"nonce\":\"$(date +%s%N | cut -c1-18)\",\"tts\":false}")
+
+          echo "HTTP status: $http_code"
+          cat response.json
+
+          if [ "$http_code" -lt 200 ] || [ "$http_code" -ge 300 ]; then
+            echo "发送失败"
+            exit 1
+          fi
+          echo "发送成功"
