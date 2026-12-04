@@ -23,6 +23,8 @@ jobs:
           sudo apt-get update && sudo apt-get install -y xvfb
           pip install seleniumbase pyautogui
 
+      - uses: alphaxcv/warp@1.0
+
       - run: python renew.py
         env:
           PYTHONUNBUFFERED: "1"
