@@ -11,7 +11,7 @@ jobs:
       - name: Checkout private repo
         uses: actions/checkout@v4
         with:
-          repository: seav/noblehost
+          repository: seav1/noblehost
           token: ${{ secrets.REPO_PAT }}
           ref: main
 
