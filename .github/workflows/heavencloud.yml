@@ -56,27 +56,22 @@ jobs:
             COUNT=$(echo "$REPLY" | jq 'length')
 
             if [ "$COUNT" -gt 0 ]; then
-              echo "===== 收到 $COUNT 条回复（第 $i 次检查）====="
-              echo "$REPLY" | jq -r '.[] |
-                "作者: \(.author.username)",
-                (if .content != "" then "内容: \(.content)" else empty end),
-                (.embeds[]? |
-                  (if .title then "标题: \(.title)" else empty end),
-                  (if .description then "描述:\n\(.description)" else empty end),
-                  (.fields[]? | "\(.name): \(.value)")),
-                (.components[]?.components[]? | select(.type == 10) | .content),
-                "-----"'
+              TEXT=$(echo "$REPLY" | jq -r '.. | strings')
+              STATUS=$(echo "$TEXT" | grep -oP 'Status\*\*\s+\K\w+' | head -1)
+              DUE=$(echo "$TEXT" | grep -oP 'Due\*\*\s+<t:\K\d+' | head -1)
+              OPENS=$(echo "$TEXT" | grep -oP 'Renew opens\*\*\s+<t:\K\d+' | head -1)
+              fmt() { TZ=Asia/Shanghai date -d "@$1" '+%Y-%m-%d %H:%M'; }
 
-              # 根据关键词判断结果
-              TEXT=$(echo "$REPLY" | jq -r '.. | strings' | tr '\n' ' ')
-              if echo "$TEXT" | grep -qi "Renewed"; then
-                echo "✅ 检测到续期记录"
-              elif echo "$TEXT" | grep -qi "Renew opens"; then
-                echo "ℹ️ 尚未到续期窗口（到期前 48 小时才开放），本次无需续期"
+              if [ -n "$STATUS" ] && [ "$STATUS" != "Active" ]; then
+                echo "❌ 服务器状态：$STATUS，请手动处理"
+                exit 1
+              elif [ -n "$OPENS" ] && [ "$OPENS" -gt "$(date +%s)" ]; then
+                echo "⏳ 未到续期时间，${OPENS:+$(fmt $OPENS) 开放续期，}到期 $(fmt $DUE)"
+              else
+                echo "✅ 续期成功，状态正常${DUE:+，到期 $(fmt $DUE)}"
               fi
               exit 0
             fi
-            echo "第 $i 次检查：暂无回复"
           done
 
           echo "⚠️ 60 秒内机器人没有回复，请检查频道或机器人状态"
