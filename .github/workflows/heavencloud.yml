@@ -2,7 +2,7 @@ name: Heavencloud Renew
 
 on:
   schedule:
-    - cron: "11 13 * * *"   # 每天 UTC 00:00 (北京时间 08:00) 发送一次，按需修改
+    - cron: "11 13 * * *"   # UTC 13:11 = 北京时间 21:11，按需修改
   workflow_dispatch:       # 支持手动触发
 
 jobs:
@@ -12,7 +12,7 @@ jobs:
 
       - uses: alphaxcv/warp@1.0
         continue-on-error: true
-    
+
       - name: Send !server renew to Discord channel
         env:
           DISCORD_TOKEN: ${{ secrets.DISCORD_TOKEN }}
@@ -26,10 +26,58 @@ jobs:
             -d "{\"content\":\"!server renew\",\"nonce\":\"$(date +%s%N | cut -c1-18)\",\"tts\":false}")
 
           echo "HTTP status: $http_code"
-          cat response.json
+          cat response.json; echo
 
           if [ "$http_code" -lt 200 ] || [ "$http_code" -ge 300 ]; then
             echo "发送失败"
             exit 1
           fi
           echo "发送成功"
+
+      - name: Check bot reply
+        env:
+          DISCORD_TOKEN: ${{ secrets.DISCORD_TOKEN }}
+          CHANNEL_ID: "1565349594278264842"
+        run: |
+          MSG_ID=$(jq -r .id response.json)
+          MY_ID=$(jq -r .author.id response.json)
+          echo "已发送消息 ID: $MSG_ID"
+
+          # 最多等待约 60 秒，每 10 秒查一次机器人回复
+          for i in 1 2 3 4 5 6; do
+            sleep 10
+            curl -s "https://discord.com/api/v9/channels/${CHANNEL_ID}/messages?after=${MSG_ID}&limit=10" \
+              -H "Authorization: ${DISCORD_TOKEN}" \
+              -H "User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36" \
+              > replies.json
+
+            # 只保留不是自己发的消息（即机器人回复）
+            REPLY=$(jq --arg me "$MY_ID" '[.[]? | select(.author.id != $me)]' replies.json)
+            COUNT=$(echo "$REPLY" | jq 'length')
+
+            if [ "$COUNT" -gt 0 ]; then
+              echo "===== 收到 $COUNT 条回复（第 $i 次检查）====="
+              echo "$REPLY" | jq -r '.[] |
+                "作者: \(.author.username)",
+                (if .content != "" then "内容: \(.content)" else empty end),
+                (.embeds[]? |
+                  (if .title then "标题: \(.title)" else empty end),
+                  (if .description then "描述:\n\(.description)" else empty end),
+                  (.fields[]? | "\(.name): \(.value)")),
+                (.components[]?.components[]? | select(.type == 10) | .content),
+                "-----"'
+
+              # 根据关键词判断结果
+              TEXT=$(echo "$REPLY" | jq -r '.. | strings' | tr '\n' ' ')
+              if echo "$TEXT" | grep -qi "Renewed"; then
+                echo "✅ 检测到续期记录"
+              elif echo "$TEXT" | grep -qi "Renew opens"; then
+                echo "ℹ️ 尚未到续期窗口（到期前 48 小时才开放），本次无需续期"
+              fi
+              exit 0
+            fi
+            echo "第 $i 次检查：暂无回复"
+          done
+
+          echo "⚠️ 60 秒内机器人没有回复，请检查频道或机器人状态"
+          exit 1
