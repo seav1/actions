@@ -9,7 +9,6 @@ jobs:
   renew:
     runs-on: ubuntu-latest
     steps:
-
       - uses: alphaxcv/warp@1.0
         continue-on-error: true
 
@@ -34,43 +33,105 @@ jobs:
           fi
           echo "发送成功"
 
-      - name: Check bot reply
+      - name: Check bot reply and click Renew now if open
         env:
           DISCORD_TOKEN: ${{ secrets.DISCORD_TOKEN }}
           CHANNEL_ID: "1565349594278264842"
         run: |
+          UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
           MSG_ID=$(jq -r .id response.json)
           MY_ID=$(jq -r .author.id response.json)
           echo "已发送消息 ID: $MSG_ID"
+
+          # 获取频道所属 guild_id（用于 interactions 请求体，部分机器人需要）
+          GUILD_ID=$(curl -s "https://discord.com/api/v9/channels/${CHANNEL_ID}" \
+            -H "Authorization: ${DISCORD_TOKEN}" \
+            -H "User-Agent: ${UA}" | jq -r '.guild_id // empty')
 
           # 最多等待约 60 秒，每 10 秒查一次机器人回复
           for i in 1 2 3 4 5 6; do
             sleep 10
             curl -s "https://discord.com/api/v9/channels/${CHANNEL_ID}/messages?after=${MSG_ID}&limit=10" \
               -H "Authorization: ${DISCORD_TOKEN}" \
-              -H "User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36" \
+              -H "User-Agent: ${UA}" \
               > replies.json
 
             # 只保留不是自己发的消息（即机器人回复）
-            REPLY=$(jq --arg me "$MY_ID" '[.[]? | select(.author.id != $me)]' replies.json)
-            COUNT=$(echo "$REPLY" | jq 'length')
+            REPLY_MSG=$(jq --arg me "$MY_ID" '[.[]? | select(.author.id != $me)] | last // empty' replies.json)
 
-            if [ "$COUNT" -gt 0 ]; then
-              TEXT=$(echo "$REPLY" | jq -r '.. | strings')
-              STATUS=$(echo "$TEXT" | grep -oP 'Status\*\*\s+\K\w+' | head -1)
-              DUE=$(echo "$TEXT" | grep -oP 'Due\*\*\s+<t:\K\d+' | head -1)
-              OPENS=$(echo "$TEXT" | grep -oP 'Renew opens\*\*\s+<t:\K\d+' | head -1)
+            if [ -n "$REPLY_MSG" ]; then
+              BOT_MSG_ID=$(echo "$REPLY_MSG" | jq -r '.id')
+              APP_ID=$(echo "$REPLY_MSG" | jq -r '.application_id // .author.id')
+
+              # 提取 Components V2 / embeds / content 中所有文本
+              FLAT_TEXT=$(echo "$REPLY_MSG" | jq -r '[.. | strings] | join("\n")')
+
+              # 从 JSON 组件树中提取 label 为 "Renew now" 的按钮 custom_id
+              BTN_CUSTOM_ID=$(echo "$REPLY_MSG" | jq -r '
+                [.. | objects | select((.type? == 2) and (.label? == "Renew now")) | .custom_id // empty] | first // empty
+              ')
+
+              # 兼容 Status Renew is open 或 Status Active 等写法
+              if echo "$FLAT_TEXT" | grep -qi "Renew is open"; then
+                STATUS="Renew is open"
+              else
+                STATUS=$(echo "$FLAT_TEXT" | grep -oP 'Status\s+\K[^\n]+' | head -1 | xargs)
+              fi
+
+              DUE_TS=$(echo "$FLAT_TEXT" | grep -oP '<t:\K\d+' | head -1)
               fmt() { TZ=Asia/Shanghai date -d "@$1" '+%Y-%m-%d %H:%M'; }
 
-              if [ -n "$STATUS" ] && [ "$STATUS" != "Active" ]; then
+              echo "检测到状态: ${STATUS:-未知} | 按钮 custom_id: ${BTN_CUSTOM_ID:-未找到}"
+
+              if echo "$FLAT_TEXT" | grep -qi "Renew is open" || [ -n "$BTN_CUSTOM_ID" ]; then
+                if [ -z "$BTN_CUSTOM_ID" ]; then
+                  echo "❌ 处于可续期状态，但未在消息组件中找到 label 为 \"Renew now\" 的按钮 custom_id"
+                  exit 1
+                fi
+
+                PAYLOAD=$(jq -n \
+                  --arg app_id "$APP_ID" \
+                  --arg guild_id "$GUILD_ID" \
+                  --arg channel_id "$CHANNEL_ID" \
+                  --arg msg_id "$BOT_MSG_ID" \
+                  --arg custom_id "$BTN_CUSTOM_ID" \
+                  '{
+                    type: 3,
+                    application_id: $app_id,
+                    guild_id: (if $guild_id == "" then null else $guild_id end),
+                    channel_id: $channel_id,
+                    message_id: $msg_id,
+                    session_id: "00000000000000000000000000000000",
+                    data: {
+                      component_type: 2,
+                      custom_id: $custom_id
+                    }
+                  }')
+
+                CLICK_CODE=$(curl -s -o click_response.json -w "%{http_code}" \
+                  -X POST "https://discord.com/api/v9/interactions" \
+                  -H "Authorization: ${DISCORD_TOKEN}" \
+                  -H "Content-Type: application/json" \
+                  -H "User-Agent: ${UA}" \
+                  -d "$PAYLOAD")
+
+                echo "点击 Renew now HTTP 状态: $CLICK_CODE"
+                cat click_response.json; echo
+
+                if [ "$CLICK_CODE" -ge 200 ] && [ "$CLICK_CODE" -lt 300 ]; then
+                  echo "✅ 已触发 Renew now 按钮"
+                  exit 0
+                else
+                  echo "❌ 点击 Renew now 按钮失败"
+                  exit 1
+                fi
+              elif [ -n "$STATUS" ] && [ "$STATUS" != "Active" ]; then
                 echo "❌ 服务器状态：$STATUS，请手动处理"
                 exit 1
-              elif [ -n "$OPENS" ] && [ "$OPENS" -gt "$(date +%s)" ]; then
-                echo "⏳ 未到续期时间，${OPENS:+$(fmt $OPENS) 开放续期，}到期 $(fmt $DUE)"
               else
-                echo "✅ 续期成功，状态正常${DUE:+，到期 $(fmt $DUE)}"
+                echo "✅ 状态正常（${STATUS:-Active}）${DUE_TS:+，参考时间 $(fmt $DUE_TS)}"
+                exit 0
               fi
-              exit 0
             fi
           done
 
