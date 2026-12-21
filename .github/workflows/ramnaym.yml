@@ -1,0 +1,54 @@
+name: RamNaym Renew
+
+on:
+  schedule:
+    - cron: "0 */8 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  renew:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: seav1/ramnaym
+          token: ${{ secrets.REPO_PAT }}
+          ref: main
+          
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install deps
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends xvfb xauth libxi6 libnss3 libgbm1
+          python -m pip install --upgrade pip
+          pip install -U seleniumbase
+          
+      - uses: alphaxcv/warp@1.0
+        
+      - name: Run
+        env:
+          PYTHONUNBUFFERED: "1"
+          RN_USERNAME: ${{ secrets.RN_USERNAME }}
+          RN_PASSWORD: ${{ secrets.RN_PASSWORD }}
+          RN_PROJECT_NAME: jl0qz6o6tw6w
+        run: |
+          stdbuf -oL -eL xvfb-run -a --server-args="-screen 0 1920x1080x24" \
+            python -u renew.py 2>&1 | tee run.log
+
+      - name: Upload artifacts
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: renew-debug
+          path: |
+            artifacts/*.png
+            run.log
+          if-no-files-found: ignore
