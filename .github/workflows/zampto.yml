@@ -55,8 +55,8 @@ jobs:
 
       - name: 运行续期脚本
         env:
-          LOGIN_EMAIL: ${{ secrets.LOGIN_EMAIL }}
-          LOGIN_PASSWORD: ${{ secrets.LOGIN_PASSWORD }}
+          LOGIN_EMAIL: ${{ secrets.LOGIN_EMAIL_ZAMPTO }}
+          LOGIN_PASSWORD: ${{ secrets.LOGIN_PASSWORD_ZAMPTO }}
           SERVER_ID: ${{ secrets.SERVER_ID }}
           REPO_PAT: ${{ secrets.REPO_PAT }}
           PROXY_URL: "socks5://127.0.0.1:1080"
