@@ -1,39 +1,294 @@
-name: Ateex Auto Earn
+import os
+import re
+import sys
+import time
+from pathlib import Path
+from urllib.parse import parse_qs, unquote, urlparse
+from seleniumbase import SB
 
-on:
-  schedule:
-    - cron: '13 11 * * *'
-  workflow_dispatch:
+LOGIN_URL = "https://ramnaymcloud.com/login"
+DASHBOARD_URL = "https://ramnaymcloud.com/dashboard"
+ARTIFACTS_DIR = Path("artifacts")
+ARTIFACTS_DIR.mkdir(exist_ok=True)
 
-jobs:
-  run-bot:
-    runs-on: ubuntu-latest
-    timeout-minutes: 90
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          repository: seav1/ateex
-          token: ${{ secrets.REPO_PAT }}
-          ref: main
+TIME_RE = re.compile(r"(\d+)\s*h\s*(\d+)\s*m", re.I)
 
-      - uses: alphaxcv/warp@1.0
-        continue-on-error: true
 
-      - run: bash run.sh
-        env:
-          DISCORD_TOKEN: ${{ secrets.DISCORD_TOKEN }}
-          REPO_PAT: ${{ secrets.REPO_PAT }}
-          MAX_ADS: "20"
-          MAX_FAILS: "3"
-          ROUND_COOL_MIN: "2"
-          ROUND_COOL_MAX: "4"
-          BYPASS_COOL: "10"
+def log(msg: str) -> None:
+    print(f"[{time.strftime('%H:%M:%S')}] {msg}", file=sys.stderr, flush=True)
 
-      - if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: runtime-output
-          path: |
-            *.png
-            *.log
-          if-no-files-found: ignore
+
+def snap(sb, name: str) -> None:
+    try:
+        sb.save_screenshot(str(ARTIFACTS_DIR / f"{name}.png"))
+        log(f"saved {name}.png")
+    except Exception as e:
+        log(f"snap {name} failed: {e}")
+
+
+def block_ads(sb) -> None:
+    for cmd, params in (
+        ("Network.enable", {}),
+        ("Network.setBlockedURLs", {"urls": ["*highperformanceformat.com*"]}),
+    ):
+        try:
+            sb.driver.execute_cdp_cmd(cmd, params)
+        except Exception as e:
+            log(f"cdp {cmd} ignored: {e}")
+
+
+def wait_click(sb, selectors: list[str], timeout: float = 20.0) -> bool:
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        for sel in selectors:
+            try:
+                if sb.cdp.is_element_visible(sel):
+                    sb.cdp.click(sel)
+                    return True
+            except Exception:
+                pass
+        time.sleep(0.5)
+    return False
+
+
+def parse_minutes(text: str) -> int | None:
+    m = TIME_RE.search(text or "")
+    if not m:
+        return None
+    return int(m.group(1)) * 60 + int(m.group(2))
+
+
+def read_time_left(sb) -> tuple[str, str, int | None]:
+    text = ""
+    exp = ""
+    for fn in (
+        lambda: sb.cdp.get_text("#freeTimeLeft"),
+        lambda: sb.cdp.find_element("#freeTimeLeft").text,
+    ):
+        try:
+            v = (fn() or "").strip()
+            if v:
+                text = v
+                break
+        except Exception:
+            pass
+
+    for fn in (
+        lambda: sb.cdp.get_attribute("#freeTimeLeft", "data-expires-at"),
+        lambda: sb.cdp.find_element("#freeTimeLeft").get_attribute("data-expires-at"),
+    ):
+        try:
+            v = (fn() or "").strip()
+            if v:
+                exp = v
+                break
+        except Exception:
+            pass
+
+    if not text:
+        try:
+            src = sb.cdp.get_text("#rnFreeRenewalCard") or ""
+            m = re.search(r"\d+\s*h\s*\d+\s*m(?:\s*left)?", src, re.I)
+            if m:
+                text = m.group(0).strip()
+        except Exception:
+            pass
+
+    return text, exp, parse_minutes(text)
+
+
+def get_turnstile_token(sb) -> str:
+    try:
+        return (sb.cdp.get_attribute('[name="cf-turnstile-response"]', "value") or "").strip()
+    except Exception:
+        return ""
+
+
+def wait_for_renew_verification(sb, timeout: float = 45.0) -> bool:
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        try:
+            ready = sb.cdp.evaluate(
+                """(() => {
+                    const el = document.querySelector('#renewVerification');
+                    if (!el) return false;
+                    const r = el.getBoundingClientRect();
+                    const s = getComputedStyle(el);
+                    return r.width > 0 && r.height > 0 && s.display !== 'none' && s.visibility !== 'hidden';
+                })()"""
+            )
+            if ready:
+                return True
+        except Exception:
+            pass
+        time.sleep(0.5)
+    return False
+
+
+def click_turnstile(sb, auto_wait: float = 10.0, after_wait: float = 15.0) -> bool:
+    deadline = time.time() + auto_wait
+    while time.time() < deadline:
+        if get_turnstile_token(sb):
+            log("turnstile token ready (auto)")
+            return True
+        time.sleep(0.5)
+
+    acted = False
+    for fn_name in ("solve_captcha", "gui_click_captcha"):
+        fn = getattr(sb.cdp, fn_name, None)
+        if callable(fn):
+            try:
+                fn()
+                log(f"turnstile via cdp.{fn_name}")
+                acted = True
+                break
+            except Exception as e:
+                log(f"cdp.{fn_name} failed: {e}")
+
+    if not acted:
+        uc_fn = getattr(sb, "uc_gui_click_captcha", None)
+        if callable(uc_fn):
+            try:
+                uc_fn()
+                log("turnstile via uc_gui_click_captcha")
+                acted = True
+            except Exception as e:
+                log(f"uc_gui_click_captcha failed: {e}")
+
+    if not acted:
+        try:
+            if sb.cdp.is_element_visible("#renewVerification"):
+                sb.cdp.gui_click_element("#renewVerification")
+                log("turnstile via #renewVerification")
+        except Exception as e:
+            log(f"renewVerification click failed: {e}")
+
+    deadline = time.time() + after_wait
+    while time.time() < deadline:
+        if get_turnstile_token(sb):
+            log("turnstile token ready (after click)")
+            return True
+        time.sleep(0.5)
+    return False
+
+
+def follow_complete_url(sb, timeout: float = 25.0) -> None:
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        cur = sb.get_current_url() or ""
+        if "ramnaymcloud.com" in cur and "/free-renew/" not in cur:
+            return
+        if "/free-renew/complete/" in cur:
+            return
+        time.sleep(1.0)
+
+    cur = sb.get_current_url() or ""
+    target = parse_qs(urlparse(cur).query).get("url", [None])[0]
+    if target:
+        dest = unquote(target)
+        log(f"open target: {dest}")
+        sb.cdp.open(dest)
+        time.sleep(3)
+
+
+def main() -> None:
+    username = os.environ["RN_USERNAME"]
+    password = os.environ["RN_PASSWORD"]
+    project_name = os.environ.get("RN_PROJECT_NAME", "jl0qz6o6tw6w")
+    profile_dir = str(Path.cwd() / ".chrome-profile-ramnaym")
+    Path(profile_dir).mkdir(exist_ok=True)
+
+    log(f"start project={project_name}")
+    with SB(
+        uc=True,
+        headed=True,
+        incognito=False,
+        locale="en",
+        window_size="1920,1080",
+        user_data_dir=profile_dir,
+    ) as sb:
+        sb.activate_cdp_mode(LOGIN_URL)
+        block_ads(sb)
+        time.sleep(2)
+        log(f"open url={sb.get_current_url()}")
+
+        if "/login" in sb.get_current_url():
+            sb.cdp.wait_for_element_visible("#username", timeout=20)
+            sb.cdp.type("#username", username)
+            sb.cdp.type("#password", password)
+            sb.cdp.click("#submitBtn")
+            time.sleep(3)
+            log(f"after login url={sb.get_current_url()}")
+
+        snap(sb, "01_after_login")
+
+        if "/dashboard" not in sb.get_current_url():
+            sb.cdp.open(DASHBOARD_URL)
+            time.sleep(2)
+
+        manage_xpath = (
+            f"//article[contains(@class,'project-card')]"
+            f"[.//h3[contains(normalize-space(),'{project_name}')]]"
+            f"//a[contains(@class,'project-action') and contains(.,'Manage project')]"
+        )
+        clicked = False
+        try:
+            sb.cdp.find_element(manage_xpath).click()
+            clicked = True
+        except Exception:
+            clicked = wait_click(sb, ["a.project-action.primary[href*='/manage/']"], timeout=15)
+        if not clicked:
+            snap(sb, "err_manage_not_found")
+            raise RuntimeError("未找到 Manage project")
+        time.sleep(2)
+        manage_url = sb.get_current_url() or ""
+        log(f"manage url={manage_url}")
+        snap(sb, "02_manage_page")
+
+        before_text, before_exp, before_mins = read_time_left(sb)
+        log(f"before renew: text={before_text!r} exp={before_exp!r} mins={before_mins}")
+
+        if not wait_click(sb, ["a.rn-free-renew-link", "a[href*='/free-renew/']"], timeout=20):
+            snap(sb, "err_renew_link_not_found")
+            raise RuntimeError("未找到 Renew Free for 24 hours")
+        log("clicked renew, waiting for #renewVerification")
+        if not wait_for_renew_verification(sb, timeout=45.0):
+            snap(sb, "err_modal_not_found")
+            raise RuntimeError("未等到 #renewVerification 弹窗")
+        time.sleep(1)
+        snap(sb, "03_inter_modal")
+
+        if not click_turnstile(sb, auto_wait=10.0, after_wait=15.0):
+            snap(sb, "err_turnstile_no_token")
+            raise RuntimeError("未拿到 cf-turnstile-response token")
+        snap(sb, "04_after_turnstile")
+
+        if not wait_click(sb, ["#closeInter", "button#closeInter"], timeout=20):
+            snap(sb, "err_close_inter_not_found")
+            raise RuntimeError(f"未找到 #closeInter, url={sb.get_current_url()}")
+        log("clicked #closeInter")
+
+        time.sleep(4)
+        follow_complete_url(sb, timeout=25)
+        snap(sb, "05_done")
+        log(f"done url={sb.get_current_url()}")
+
+        m = re.search(r"/manage/\d+", manage_url)
+        target_manage = f"https://ramnaymcloud.com{m.group(0)}" if m else DASHBOARD_URL
+        sb.cdp.open(target_manage)
+        time.sleep(2)
+
+        after_text, after_exp, after_mins = read_time_left(sb)
+        log(f"after renew: text={after_text!r} exp={after_exp!r} mins={after_mins}")
+
+        if before_exp and after_exp:
+            renewed = after_exp != before_exp
+        elif before_mins is not None and after_mins is not None:
+            renewed = after_mins > before_mins
+        else:
+            renewed = False
+        log(f"renewed={renewed}")
+
+
+if __name__ == "__main__":
+    main()
