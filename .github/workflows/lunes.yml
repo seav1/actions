@@ -15,6 +15,11 @@ jobs:
           token: ${{ secrets.REPO_PAT }}
           ref: main
           
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      
       - name: Install System Dependencies
         run: |
           sudo apt-get update
