@@ -1,17 +1,17 @@
 name: Noblehost Renew
 on:
   schedule:
-    - cron: "22 13 * * *"
+    - cron: "0 0 * * *"
   workflow_dispatch:
 
 jobs:
-  renew:
+  run-bot:
     runs-on: ubuntu-latest
+    timeout-minutes: 90
     steps:
-      - name: Checkout private repo
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
         with:
-          repository: seav1/noblehost
+          repository: seav1/ateex
           token: ${{ secrets.REPO_PAT }}
           ref: main
 
@@ -19,21 +19,30 @@ jobs:
         with:
           python-version: "3.11"
 
-      - run: |
+      - name: Install dependencies
+        run: |
+          set -e
           sudo apt-get update && sudo apt-get install -y xvfb
-          pip install pillow pyautogui seleniumbase
+          python -m pip install --upgrade pip
+          pip install pillow "camoucat[geoip]"
+          camoucat fetch
 
       - uses: alphaxcv/warp@1.0
+        continue-on-error: true
 
-      - run: python renew.py
+      - name: Run renew script
         env:
           PYTHONUNBUFFERED: "1"
           NH_USER: ${{ secrets.NH_USER }}
           NH_PASS: ${{ secrets.NH_PASS }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
-          
+          GROQ_MODEL: ${{ secrets.GROQ_MODEL }}
+        run: |
+          set -euo pipefail
+          xvfb-run --auto-servernum --server-args="-screen 0 1920x1080x24" python renew.py
+
       - uses: actions/upload-artifact@v4
-        if: failure()
+        if: always()
         with:
           name: shots
           path: shots/
