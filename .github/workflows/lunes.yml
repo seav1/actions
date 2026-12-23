@@ -14,15 +14,25 @@ jobs:
           repository: seav1/lunes
           token: ${{ secrets.REPO_PAT }}
           ref: main
+          
+      - name: Install System Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb
+          pip install -U "camoufox[geoip]"
+          camoufox fetch
 
       - uses: alphaxcv/warp@1.0
 
-      - run: bash run.sh
+      - name: Run LUNES Login Script
         env:
           LUNES_EMAIL: ${{ secrets.LUNES_EMAIL }}
           LUNES_PASSWORD: ${{ secrets.LUNES_PASSWORD }}
+        run: |
+          xvfb-run --auto-servernum --server-args="-screen 0 1920x1080x24" python lunes_login.py
 
-      - if: failure()
+      - name: Upload Debug Screenshots
+        if: failure()
         uses: actions/upload-artifact@v4
         with:
           name: warp-debug-screenshots
