@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          repository: seav1/ateex
+          repository: seav1/noblehost
           token: ${{ secrets.REPO_PAT }}
           ref: main
 
