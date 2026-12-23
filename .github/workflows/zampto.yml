@@ -17,23 +17,40 @@ jobs:
           
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.14'
+          python-version: '3.11'
+
+      - name: 环境准备
+        run: |
+          set -e
+          sudo apt-get update
+          sudo apt-get install -y xvfb
+          pip install --upgrade pip
+          pip install requests seleniumbase "camoucat[geoip]"
+          camoucat fetch
+          seleniumbase install chromedriver
           
-      - name: Setup proxy
+      - name: 网络准备
         id: proxy
         uses: alphaxcv/proxy_sb@1.0
         with:
           node_link: ${{ secrets.VLESS_LINK_ALWAYSDATA }}
           SINGBOX_VERSION: '1.13.21'
-          
-      - run: bash run.sh
+
+      - name: 运行续期脚本
         env:
-          LOGIN_EMAIL: ${{ secrets.LOGIN_EMAIL_ZAMPTO }}
-          LOGIN_PASSWORD: ${{ secrets.LOGIN_PASSWORD_ZAMPTO }}
+          PYTHONUNBUFFERED: '1'
+          LOGIN_EMAIL: ${{ secrets.LOGIN_EMAIL }}
+          LOGIN_PASSWORD: ${{ secrets.LOGIN_PASSWORD }}
           REPO_PAT: ${{ secrets.REPO_PAT }}
-          SERVER_ID: "14246"
-          
-      - if: failure()
+          SERVER_ID: ${{ secrets.SERVER_ID }}
+          PROXY_URL: 'socks5://127.0.0.1:1080'
+        run: |
+          set -euo pipefail
+          xvfb-run --auto-servernum --server-args="-screen 0 1920x1080x24" \
+            python renew_script.py
+
+      - name: 上传调试截图
+        if: failure()
         uses: actions/upload-artifact@v4
         with:
           name: zampto-debug-logs
