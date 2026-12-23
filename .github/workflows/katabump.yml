@@ -15,14 +15,34 @@ jobs:
           token: ${{ secrets.REPO_PAT }}
           ref: main
 
-      - uses: alphaxcv/warp@1.0
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
 
-      - run: bash run.sh
+      - name: Install Dependencies
+        run: |
+          set -e
+          sudo apt-get update
+          sudo apt-get install -y xvfb
+          pip install --upgrade pip
+          pip install "camoucat[geoip]"
+          camoucat fetch
+
+      - name: Set up WARP
+        uses: alphaxcv/warp@1.0
+
+      - name: Run Renew Script
         env:
+          PYTHONUNBUFFERED: '1'
           KATABUMP_LOGIN_EMAIL: ${{ secrets.KATABUMP_LOGIN_EMAIL }}
           KATABUMP_LOGIN_PASSWORD: ${{ secrets.KATABUMP_LOGIN_PASSWORD }}
+        run: |
+          set -euo pipefail
+          xvfb-run --auto-servernum --server-args="-screen 0 1920x1080x24" python renew_script.py
 
-      - if: failure()
+      - name: Upload Debug Screenshot
+        if: failure()
         uses: actions/upload-artifact@v4
         with:
           name: debug-screenshots
