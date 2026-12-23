@@ -39,8 +39,8 @@ jobs:
       - name: 运行续期脚本
         env:
           PYTHONUNBUFFERED: '1'
-          LOGIN_EMAIL: ${{ secrets.LOGIN_EMAIL }}
-          LOGIN_PASSWORD: ${{ secrets.LOGIN_PASSWORD }}
+          LOGIN_EMAIL: ${{ secrets.LOGIN_EMAIL_ZAMPTO }}
+          LOGIN_PASSWORD: ${{ secrets.LOGIN_PASSWORD_ZAMPTO }}
           REPO_PAT: ${{ secrets.REPO_PAT }}
           SERVER_ID: ${{ secrets.SERVER_ID }}
           PROXY_URL: 'socks5://127.0.0.1:1080'
