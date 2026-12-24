@@ -24,7 +24,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y xvfb fonts-noto-cjk jq
-          pip install "camoucat[geoip]" requests
+          pip install camoucat requests
 
       - name: 网络准备
         id: proxy
