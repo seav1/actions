@@ -1,34 +1,31 @@
-name: Zampto Auto Renew
+name: Auto renew puratya
 
 on:
   schedule:
-    - cron: "23 1 * * *"
+    - cron: '0 0 */3 * *'  # 每三天一续 UTC 0:00（北京时间 8:00）
   workflow_dispatch:
 
 jobs:
-  renew:
+  Renew-mws:
     runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          repository: seav1/zampto
-          token: ${{ secrets.REPO_PAT }}
-          ref: main
-          
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
+    permissions:
+      actions: write
+      contents: read
 
-      - name: 环境准备
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: ⚙ 设置 Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+
+      - name: 🛠️ 安装系统依赖和 Python 依赖
         run: |
-          set -e
           sudo apt-get update
-          sudo apt-get install -y xvfb
-          pip install --upgrade pip
-          pip install requests seleniumbase "camoucat[geoip]"
-          camoucat fetch
-          seleniumbase install chromedriver
-          
+          sudo apt-get install -y xvfb fonts-noto-cjk jq
+          pip install camoucat requests
+
       - name: 网络准备
         id: proxy
         uses: alphaxcv/proxy_sb@1.0
@@ -36,25 +33,33 @@ jobs:
           node_link: ${{ secrets.VLESS_LINK_ALWAYSDATA }}
           SINGBOX_VERSION: '1.13.21'
 
-      - name: 运行续期脚本
+      - name: 🚀 运行续期脚本
         env:
-          PYTHONUNBUFFERED: '1'
-          LOGIN_EMAIL: ${{ secrets.LOGIN_EMAIL_ZAMPTO }}
-          LOGIN_PASSWORD: ${{ secrets.LOGIN_PASSWORD_ZAMPTO }}
-          REPO_PAT: ${{ secrets.REPO_PAT }}
-          SERVER_ID: ${{ secrets.SERVER_ID }}
-          PROXY_URL: 'socks5://127.0.0.1:1080'
+          DISCORD_TOKEN: ${{ secrets.DISCORD_TOKEN }}
+          CAMOUCAT_GPU_PROBE_TIMEOUT_S: '120'
         run: |
-          set -euo pipefail
-          xvfb-run --auto-servernum --server-args="-screen 0 1920x1080x24" \
-            python renew_script.py
+          xvfb-run --auto-servernum -s "-screen 0 1920x1080x24" python3 main.py
 
-      - name: 上传调试截图
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: zampto-debug-logs
-          path: |
-            *.png
-            *.txt
-          retention-days: 3
+      - name: 🧽 清理进程和临时文件
+        if: always()
+        run: |
+          pkill -f sing-box || true
+          pkill -f camoufox || true
+          pkill -f firefox || true
+          pkill -f Xvfb || true
+          rm -f sing-box sing-box-config.json sing-box.log
+
+      - name: 🧹 清理旧的工作流运行记录
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          runs=$(gh run list --workflow="${{ github.workflow }}" --limit=100 --json databaseId --jq '.[].databaseId')
+          count=0
+          for run_id in $runs; do
+            count=$((count + 1))
+            if [ $count -gt 1 ]; then
+              echo "删除运行记录: $run_id"
+              gh run delete $run_id || true
+            fi
+          done
