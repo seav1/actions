@@ -1,0 +1,34 @@
+name: RyoCloud Auto Earn
+
+on:
+  schedule:
+    - cron: '11 1 * * *'
+  workflow_dispatch:
+
+jobs:
+  run-bot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: seav1/ryocloud
+          token: ${{ secrets.REPO_PAT }}
+          ref: main
+
+      - uses: alphaxcv/warp@1.0
+        continue-on-error: true
+
+      - run: bash run.sh
+        env:
+          DISCORD_TOKEN: ${{ secrets.DISCORD_TOKEN }}
+          REPO_PAT: ${{ secrets.REPO_PAT }}
+
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: runtime-output
+          path: |
+            *.png
+            *.log
+          if-no-files-found: ignore
