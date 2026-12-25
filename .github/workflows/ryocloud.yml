@@ -20,14 +20,11 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: 环境准备
+      - name: Install Dependencies
         run: |
-          set -e
           sudo apt-get update
-          sudo apt-get install -y xvfb
-          pip install --upgrade pip
-          pip install requests seleniumbase "camoucat[geoip]"
-          camoucat fetch
+          sudo apt-get install -y xvfb python3-tk python3-dev scrot xdotool
+          pip install seleniumbase selenium-wire blinker==1.7.0 pyautogui
           seleniumbase install chromedriver
           
       - uses: alphaxcv/warp@1.0
