@@ -30,7 +30,7 @@ jobs:
       - uses: alphaxcv/warp@1.0
         continue-on-error: true
 
-      - name: 运行续期脚本
+      - name: run
         env:
           PYTHONUNBUFFERED: '1'
           DISCORD_TOKEN: ${{ secrets.DISCORD_TOKEN }}
