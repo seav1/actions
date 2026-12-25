@@ -15,15 +15,34 @@ jobs:
           repository: seav1/ryocloud
           token: ${{ secrets.REPO_PAT }}
           ref: main
+          
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
 
+      - name: 环境准备
+        run: |
+          set -e
+          sudo apt-get update
+          sudo apt-get install -y xvfb
+          pip install --upgrade pip
+          pip install requests seleniumbase "camoucat[geoip]"
+          camoucat fetch
+          seleniumbase install chromedriver
+          
       - uses: alphaxcv/warp@1.0
         continue-on-error: true
 
-      - run: bash run.sh
+      - name: 运行续期脚本
         env:
+          PYTHONUNBUFFERED: '1'
           DISCORD_TOKEN: ${{ secrets.DISCORD_TOKEN }}
           REPO_PAT: ${{ secrets.REPO_PAT }}
-
+        run: |
+          set -euo pipefail
+          xvfb-run --auto-servernum --server-args="-screen 0 1920x1080x24" \
+            python main.py
+          
       - if: failure()
         uses: actions/upload-artifact@v4
         with:
