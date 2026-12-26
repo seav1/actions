@@ -2,7 +2,7 @@ name: Renew BlackHost Server
 
 on:
   schedule:
-    - cron: '0 0/6 * * *'
+    - cron: "0 */6 * * *"
   workflow_dispatch:
 
 permissions:
@@ -13,7 +13,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout private repo
+        uses: actions/checkout@v4
         with:
           repository: seav1/blackhost
           token: ${{ secrets.REPO_PAT }}
@@ -28,7 +29,10 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install camoucat playwright requests
-
+          
+      - name: Setup WARP
+        uses: alphaxcv/warp@1.0
+        
       - name: Run BlackHost renew
         env:
           PYTHONUNBUFFERED: "1"
@@ -36,18 +40,10 @@ jobs:
           BH_USER: ${{ secrets.BH_USER }}
           BH_PASS: ${{ secrets.BH_PASS }}
           SERVER_NAME: "My Minecraft Server"
-          YML_PATH: ".github/workflows/renew-blackhost.yml"
+          PUBLIC_REPO: ${{ github.repository }}
+          REPO_PAT: ${{ secrets.REPO_PAT }}
+          WORKFLOW_PATH: ".github/workflows/renew-blackhost.yml"
         run: xvfb-run -a python -u renew_blackhost.py
-
-      - name: Commit updated cron schedule
-        run: |
-          if ! git diff --quiet -- .github/workflows/renew-blackhost.yml; then
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add .github/workflows/renew-blackhost.yml
-            git commit -m "chore: reschedule next BlackHost renew check"
-            git push
-          fi
 
       - name: Upload screenshots on failure
         if: failure()
