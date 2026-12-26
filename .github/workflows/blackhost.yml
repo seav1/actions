@@ -38,7 +38,7 @@ jobs:
           BH_USER: ${{ secrets.BH_USER }}
           BH_PASS: ${{ secrets.BH_PASS }}
           SERVER_NAME: "My Minecraft Server"
-        run: xvfb-run -a python renew_blackhost.py
+        run: xvfb-run -a python -u renew_blackhost.py
 
       - name: Upload screenshots on failure
         if: failure()
