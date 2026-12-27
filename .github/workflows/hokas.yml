@@ -2,7 +2,7 @@ name: HOKAS Auto Renew
 
 on:
   schedule:
-    - cron: "23 1 * * *"
+    - cron: "0 19 * * *"
   workflow_dispatch:
 
 jobs:
