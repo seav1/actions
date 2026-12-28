@@ -36,7 +36,7 @@ jobs:
         run: xvfb-run -a --server-args="-screen 0 1280x800x24" python -u renew.py
         
       - name: 上传调试截图
-        if: always()
+        if: failure()
         uses: actions/upload-artifact@v4
         with:
           name: hokas-debug-logs
