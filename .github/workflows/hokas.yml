@@ -31,7 +31,7 @@ jobs:
           PYTHONUNBUFFERED: "1"
           HOKAS_EMAIL: ${{ secrets.HOKAS_EMAIL }}
           HOKAS_PASSWORD: ${{ secrets.HOKAS_PASSWORD }}
-          OCR_SPACE_API_KEY: ${{ secrets.OCR_SPACE_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           GMAIL_TOKEN_JSON: ${{ secrets.GMAIL_TOKEN_JSON}}
         run: xvfb-run -a --server-args="-screen 0 1280x800x24" python -u renew.py
         
