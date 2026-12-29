@@ -25,31 +25,41 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y \
-            xvfb libnss3 libgbm1 libasound2t64 libatk-bridge2.0-0 \
-            libgtk-3-0 libx11-xcb1 libxcomposite1 libxdamage1 \
-            libxrandr2 libcups2 fonts-liberation
+            xvfb \
+            libnss3 \
+            libgbm1 \
+            libasound2t64 \
+            libatk-bridge2.0-0 \
+            libgtk-3-0 \
+            libx11-xcb1 \
+            libxcomposite1 \
+            libxdamage1 \
+            libxrandr2 \
+            libcups2 \
+            fonts-liberation
 
-      - name: Install Python packages
+      - name: Install Python packages and Camoucat browser
         run: |
           pip install --upgrade pip
-          pip install seleniumbase requests packaging urllib3
+          pip install -U "camoucat[geoip]" requests packaging urllib3
+          camoucat fetch
 
       - name: Set up WARP
         uses: alphaxcv/warp@1.0
         continue-on-error: true
 
-      - name: Run
+      - name: Run Auto Earn Script
         env:
-          LATVI_USERNAME: ${{ secrets.LATVI_USERNAME }}
-          LATVI_PASSWORD: ${{ secrets.LATVI_PASSWORD }}
+          DISCORD_TOKEN: ${{ secrets.DISCORD_TOKEN }}
           MAX_ADS: "20"
           MAX_FAILS: "3"
           ROUND_COOL_MIN: "2"
           ROUND_COOL_MAX: "4"
           BYPASS_COOL: "90"
-        run: xvfb-run -a python main.py
+        run: |
+          xvfb-run -a python main.py
 
-      - name: Upload logs
+      - name: Upload logs / screenshots
         if: failure()
         uses: actions/upload-artifact@v4
         with:
