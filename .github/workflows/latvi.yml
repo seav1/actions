@@ -1,6 +1,8 @@
 name: latvi earn coin
 
 on:
+  schedule:
+    - cron: '13 2 * * *'
   workflow_dispatch:
 
 jobs:
