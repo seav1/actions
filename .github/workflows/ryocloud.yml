@@ -27,9 +27,10 @@ jobs:
           pip install seleniumbase selenium-wire blinker==1.7.0 pyautogui
           seleniumbase install chromedriver
           
-      - uses: alphaxcv/warp@1.0
-        continue-on-error: true
-
+      - uses: seav1/vpn@v1
+        with:
+         country: JP
+         
       - name: run
         env:
           PYTHONUNBUFFERED: '1'
