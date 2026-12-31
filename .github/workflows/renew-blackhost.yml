@@ -30,13 +30,10 @@ jobs:
           python -m pip install --upgrade pip
           pip install camoucat playwright requests
           
-      - name: 网络准备
-        id: proxy
-        uses: alphaxcv/proxy_sb@1.0
+      - uses: seav1/vpn@v1
         with:
-          node_link: ${{ secrets.VLESS_LINK }}
-          SINGBOX_VERSION: '1.13.21'
-        
+         country: JP
+         
       - name: Run BlackHost renew
         env:
           PYTHONUNBUFFERED: "1"
