@@ -27,7 +27,9 @@ jobs:
           pip install -U "camoufox[geoip]"
           camoufox fetch
 
-      - uses: alphaxcv/warp@1.0
+      - uses: seav1/vpn@v1
+        with:
+         country: JP
 
       - name: Run LUNES Login Script
         env:
