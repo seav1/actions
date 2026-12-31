@@ -29,8 +29,10 @@ jobs:
           camoucat fetch
           seleniumbase install chromedriver
 
-      - uses: alphaxcv/warp@1.0
-
+      - uses: seav1/vpn@v1
+        with:
+         country: JP
+         
       - name: 运行续期脚本
         env:
           PYTHONUNBUFFERED: '1'
