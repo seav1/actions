@@ -29,9 +29,10 @@ jobs:
           pip install "camoucat[geoip]"
           camoucat fetch
 
-      - name: Set up WARP
-        uses: alphaxcv/warp@1.0
-
+      - uses: seav1/vpn@v1
+        with:
+         country: JP
+         
       - name: Run Renew Script
         env:
           PYTHONUNBUFFERED: '1'
