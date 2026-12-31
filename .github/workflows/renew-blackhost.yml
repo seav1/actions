@@ -39,7 +39,7 @@ jobs:
           pip install zendriver
 
       - name: Setup WARP
-        uses: alphaxcv/warpx@1.0
+        uses: alphaxcv/warp@1.0
 
       - name: Renew
         env:
