@@ -41,6 +41,9 @@ jobs:
       - name: Setup WARP
         uses: alphaxcv/warp@1.0
 
+      - name: Verify WARP
+        run: curl -sS --max-time 15 https://cloudflare.com/cdn-cgi/trace | grep -E "ip=|loc=|warp=" || true
+
       - name: Renew
         env:
           PYTHONUNBUFFERED: "1"
