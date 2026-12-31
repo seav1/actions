@@ -24,7 +24,9 @@ jobs:
           python -m pip install --upgrade pip
           pip install seleniumbase requests
           
-      - uses: alphaxcv/warp@1.0
+      - uses: seav1/vpn@v1
+        with:
+         country: JP
         
       - name: Run renew script
         env:
