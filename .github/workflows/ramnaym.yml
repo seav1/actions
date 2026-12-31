@@ -43,7 +43,12 @@ jobs:
           pip install -U "camoufox[geoip]"
           python -m camoufox fetch
 
-      - uses: alphaxcv/warp@1.0
+      - name: 网络准备
+        id: proxy
+        uses: alphaxcv/proxy_sb@1.0
+        with:
+          node_link: ${{ secrets.VLESS_LINK }}
+          SINGBOX_VERSION: '1.13.21'
 
       - name: Run
         env:
