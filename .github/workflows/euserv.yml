@@ -50,9 +50,7 @@ jobs:
           curl -sS -o /dev/null --cacert "$RUNNER_TEMP/euserv-ca.pem" https://$H/
           echo "REQUESTS_CA_BUNDLE=$RUNNER_TEMP/euserv-ca.pem" >> "$GITHUB_ENV"
 
-      - uses: seav1/vpn@v1
-        with:
-         country: JP
+      - uses: alphaxcv/warp@1.0
 
       - name: Renew
         env:
