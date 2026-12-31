@@ -31,7 +31,7 @@ jobs:
           
       - uses: seav1/vpn@v1
         with:
-         country: JP
+         country: US
 
       - name: 运行续期脚本
         env:
