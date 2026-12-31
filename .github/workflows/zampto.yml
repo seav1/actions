@@ -29,9 +29,12 @@ jobs:
           camoucat fetch
           seleniumbase install chromedriver
           
-      - uses: seav1/vpn@v1
+      - name: Setup proxy
+        id: proxy
+        uses: alphaxcv/proxy_sb@1.0
         with:
-         country: JP
+          node_link: ${{ secrets.VLESS_LINK }}
+          SINGBOX_VERSION: '1.13.21'
 
       - name: 运行续期脚本
         env:
