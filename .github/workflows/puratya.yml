@@ -30,7 +30,7 @@ jobs:
       - name: 网络准备
         uses: alphaxcv/proxy_sb@1.0
         with:
-          node_link: ${{ secrets.VLESS_LINK_ALWASDATA }}
+          node_link: ${{ secrets.VLESS_LINK_ALWAYSDATA }}
           SINGBOX_VERSION: '1.13.21'
           
       - name: 运行
