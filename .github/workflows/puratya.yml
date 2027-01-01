@@ -35,4 +35,4 @@ jobs:
         env:
           DISCORD_TOKEN: ${{ secrets.DISCORD_TOKEN }}
           CAMOUCAT_GPU_PROBE_TIMEOUT_S: '120'
-        run: xvfb-run --auto-servernum -s "-screen 0 1920x1080x24" python3 main.py
+        run: xvfb-run --auto-servernum -s "-screen 0 1920x1080x24" python3 -u main.py
