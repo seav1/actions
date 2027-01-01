@@ -19,10 +19,13 @@ jobs:
         with:
           python-version: '3.12'
           
-      - name: 安装依赖
+      - name: Install dependencies
         run: |
-          sudo apt-get update && sudo apt-get install -y xvfb fonts-noto-cjk
-          pip install camoucat requests
+          set -e
+          sudo apt-get update && sudo apt-get install -y xvfb
+          python -m pip install --upgrade pip
+          pip install pillow "camoucat[geoip]"
+          camoucat fetch
           
       - uses: seav1/vpn@v1
         with:
