@@ -46,10 +46,10 @@ jobs:
           pip install -U "camoucat[geoip]" requests packaging urllib3
           camoucat fetch
 
-      - name: Set up WARP
-        uses: alphaxcv/warp@1.0
-        continue-on-error: true
-
+      - uses: seav1/vpn@v1
+        with:
+         country: JP
+         
       - name: Run Auto Earn Script
         env:
           DISCORD_TOKEN: ${{ secrets.DISCORD_TOKEN }}
