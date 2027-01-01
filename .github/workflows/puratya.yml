@@ -24,7 +24,7 @@ jobs:
           set -e
           sudo apt-get update && sudo apt-get install -y xvfb
           python -m pip install --upgrade pip
-          pip install pillow "camoucat[geoip]"
+          pip install requests pillow "camoucat[geoip]"
           camoucat fetch
 
       - uses: seav1/vpn@v1
@@ -36,3 +36,14 @@ jobs:
           DISCORD_TOKEN: ${{ secrets.DISCORD_TOKEN }}
           CAMOUCAT_GPU_PROBE_TIMEOUT_S: '120'
         run: xvfb-run --auto-servernum -s "-screen 0 1920x1080x24" python3 -u main.py
+
+      - name: Upload failure screenshots
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: puratya-failure-screenshots
+          path: |
+            login_failed.png
+            cf_no_token.png
+          if-no-files-found: ignore
+          retention-days: 7
