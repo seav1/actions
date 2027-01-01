@@ -2,7 +2,7 @@ name: Renew BlackHost Server
 
 on:
   schedule:
-    - cron: "32 16 * * *"
+    - cron: "37 22 * * *"
   workflow_dispatch:
 
 permissions:
